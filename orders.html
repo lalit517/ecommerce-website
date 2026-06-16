@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Orders — MiniShop</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    .page-header {
+      background: var(--navy);
+      color: var(--white);
+      padding: 2.5rem 2.5rem 2rem;
+    }
+    .page-header h1 { font-family: var(--font-display); font-size: 1.9rem; font-weight: 800; }
+    .page-header p  { color: rgba(255,255,255,0.6); margin-top: 0.3rem; font-size: 0.9rem; }
+
+    .orders-page {
+      max-width: 900px;
+      margin: 2.5rem auto;
+      padding: 0 2.5rem;
+    }
+
+    /* Filter bar */
+    .filter-bar {
+      display: flex;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+      margin-bottom: 1.75rem;
+    }
+    .filter-btn {
+      background: var(--white);
+      border: 1.5px solid var(--border);
+      color: var(--navy);
+      padding: 0.45rem 1.1rem;
+      border-radius: 50px;
+      font-family: var(--font-display);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s, color 0.2s;
+    }
+    .filter-btn:hover { border-color: var(--coral); color: var(--coral); }
+    .filter-btn.active { background: var(--coral); border-color: var(--coral); color: var(--white); }
+
+    /* Order Card */
+    .order-card {
+      background: var(--white);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      margin-bottom: 1.25rem;
+      overflow: hidden;
+      animation: fadeSlideIn 0.3s ease;
+    }
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .order-head {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      padding: 1.1rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+    }
+    .order-head:hover { background: #fafafa; }
+    .order-id {
+      font-family: var(--font-display);
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: var(--navy);
+    }
+    .order-date { font-size: 0.8rem; color: var(--grey); }
+    .order-total {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: var(--coral);
+      margin-left: auto;
+    }
+    .status-badge {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.25rem 0.7rem;
+      border-radius: 50px;
+      font-family: var(--font-display);
+      white-space: nowrap;
+    }
+    .status-processing { background: #fff3cd; color: #856404; }
+    .status-shipped    { background: #d1ecf1; color: #0c5460; }
+    .status-delivered  { background: #d4edda; color: #155724; }
+    .status-returned   { background: #f8d7da; color: #721c24; }
+    .status-cancelled  { background: #e2e3e5; color: #383d41; }
+
+    .toggle-icon { color: var(--grey); font-size: 0.9rem; transition: transform 0.2s; }
+    .order-card.expanded .toggle-icon { transform: rotate(180deg); }
+
+    /* Order body */
+    .order-body {
+      display: none;
+      padding: 1.25rem 1.5rem;
+    }
+    .order-card.expanded .order-body { display: block; }
+
+    .order-items-list { margin-bottom: 1.25rem; }
+    .order-item-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.6rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .order-item-row:last-child { border-bottom: none; }
+    .order-item-emoji { font-size: 1.5rem; width: 40px; text-align: center; flex-shrink: 0; }
+    .order-item-name  { flex: 1; font-size: 0.9rem; font-weight: 600; color: var(--navy); font-family: var(--font-display); }
+    .order-item-meta  { font-size: 0.8rem; color: var(--grey); }
+    .order-item-price { font-size: 0.9rem; font-weight: 600; color: var(--coral); flex-shrink: 0; }
+
+    /* Timeline */
+    .order-timeline {
+      display: flex;
+      align-items: flex-start;
+      gap: 0;
+      margin-bottom: 1.4rem;
+      overflow-x: auto;
+      padding-bottom: 0.5rem;
+    }
+    .timeline-step {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      flex: 1;
+      min-width: 70px;
+      position: relative;
+    }
+    .timeline-step:not(:last-child)::after {
+      content: '';
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      width: 100%;
+      height: 2px;
+      background: var(--border);
+      z-index: 0;
+    }
+    .timeline-step.done:not(:last-child)::after { background: var(--coral); }
+    .timeline-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      color: var(--grey);
+      position: relative;
+      z-index: 1;
+      transition: background 0.3s;
+    }
+    .timeline-step.done .timeline-dot   { background: var(--coral); color: var(--white); }
+    .timeline-step.active .timeline-dot { background: var(--navy); color: var(--white); box-shadow: 0 0 0 4px rgba(255,92,56,0.2); }
+    .timeline-label {
+      font-size: 0.7rem;
+      color: var(--grey);
+      margin-top: 6px;
+      text-align: center;
+      font-family: var(--font-display);
+      font-weight: 600;
+      line-height: 1.2;
+    }
+    .timeline-step.done .timeline-label,
+    .timeline-step.active .timeline-label { color: var(--navy); }
+
+    /* Action buttons */
+    .order-actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+    .action-btn {
+      padding: 0.55rem 1.3rem;
+      border-radius: 50px;
+      font-family: var(--font-display);
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      transition: background 0.2s, transform 0.15s;
+    }
+    .action-btn:hover { transform: translateY(-1px); }
+    .btn-reorder  { background: var(--coral); color: var(--white); }
+    .btn-reorder:hover { background: var(--coral-dk); }
+    .btn-return   { background: #fff3cd; color: #856404; border: 1px solid #ffc107; }
+    .btn-return:hover { background: #ffe8a1; }
+    .btn-cancel   { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+    .btn-cancel:hover { background: #f1b0b7; }
+    .btn-track    { background: var(--navy); color: var(--white); }
+    .btn-track:hover { background: #1a2f4a; }
+    .btn-invoice  { background: var(--cream); color: var(--navy); border: 1.5px solid var(--border); }
+    .btn-invoice:hover { background: var(--border); }
+    .btn-disabled { opacity: 0.45; cursor: not-allowed; transform: none !important; }
+
+    /* Empty state */
+    .orders-empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 5rem 2rem;
+      color: var(--grey);
+      gap: 0.75rem;
+    }
+    .orders-empty i { font-size: 3.5rem; color: #ddd; }
+    .orders-empty h3 { font-family: var(--font-display); font-size: 1.15rem; color: var(--navy); font-weight: 700; }
+    .orders-empty a  {
+      margin-top: 0.5rem;
+      display: inline-block;
+      background: var(--coral);
+      color: var(--white);
+      padding: 0.6rem 1.5rem;
+      border-radius: 50px;
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 0.875rem;
+      text-decoration: none;
+      transition: background 0.2s;
+    }
+    .orders-empty a:hover { background: var(--coral-dk); }
+
+    /* Return modal overlay */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 300;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.show { display: flex; }
+    .modal-box {
+      background: var(--white);
+      border-radius: var(--radius);
+      padding: 2rem;
+      max-width: 420px;
+      width: 90%;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+    }
+    .modal-box h3 { font-family: var(--font-display); font-size: 1.1rem; font-weight: 800; color: var(--navy); margin-bottom: 0.5rem; }
+    .modal-box p  { font-size: 0.875rem; color: var(--grey); margin-bottom: 1.25rem; }
+    .modal-box select {
+      width: 100%;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 0.6rem 0.75rem;
+      font-size: 0.875rem;
+      font-family: var(--font-body);
+      background: var(--cream);
+      margin-bottom: 1rem;
+      outline: none;
+    }
+    .modal-box textarea {
+      width: 100%;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 0.6rem 0.75rem;
+      font-size: 0.875rem;
+      font-family: var(--font-body);
+      background: var(--cream);
+      margin-bottom: 1.2rem;
+      resize: vertical;
+      outline: none;
+      min-height: 80px;
+    }
+    .modal-actions { display: flex; gap: 0.75rem; justify-content: flex-end; }
+    .modal-actions button {
+      padding: 0.6rem 1.4rem;
+      border-radius: 50px;
+      font-family: var(--font-display);
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      transition: background 0.2s;
+    }
+    .btn-modal-cancel { background: var(--cream); color: var(--navy); border: 1.5px solid var(--border); }
+    .btn-modal-submit { background: var(--coral); color: var(--white); }
+    .btn-modal-submit:hover { background: var(--coral-dk); }
+
+    @media (max-width: 600px) {
+      .orders-page { padding: 0 1rem; margin: 1.5rem auto; }
+      .page-header { padding: 1.5rem 1rem; }
+      .order-head  { padding: 0.9rem 1rem; }
+      .order-body  { padding: 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- NAVBAR -->
+  <header class="navbar">
+    <div class="logo"><i class="fa-solid fa-bag-shopping"></i><span>MiniShop</span></div>
+    <nav>
+      <a href="index.html">Home</a>
+      <a href="products.html">Products</a>
+      <a href="wishlist.html">Wishlist</a>
+      <a href="orders.html">Orders</a>
+      <a href="about.html">About</a>
+    </nav>
+    <div class="search-box">
+      <input type="text" placeholder="Search Products...">
+      <button><i class="fa-solid fa-search"></i></button>
+    </div>
+    <div class="user-section">
+      <a href="login.html"><i class="fa-solid fa-user"></i> Login</a>
+      <a href="cart.html"><i class="fa-solid fa-cart-shopping"></i> Cart</a>
+    </div>
+  </header>
+
+  <!-- PAGE HEADER -->
+  <div class="page-header">
+    <h1><i class="fa-solid fa-box" style="color:var(--coral); margin-right:0.4rem;"></i> My Orders</h1>
+    <p id="ordersSubtitle">Loading your orders...</p>
+  </div>
+
+  <!-- ORDERS PAGE -->
+  <div class="orders-page">
+    <div class="filter-bar" id="filterBar">
+      <button class="filter-btn active" onclick="setFilter('all', this)">All</button>
+      <button class="filter-btn" onclick="setFilter('processing', this)">Processing</button>
+      <button class="filter-btn" onclick="setFilter('shipped', this)">Shipped</button>
+      <button class="filter-btn" onclick="setFilter('delivered', this)">Delivered</button>
+      <button class="filter-btn" onclick="setFilter('returned', this)">Returned</button>
+      <button class="filter-btn" onclick="setFilter('cancelled', this)">Cancelled</button>
+    </div>
+    <div id="ordersContainer"></div>
+  </div>
+
+  <!-- Return Modal -->
+  <div class="modal-overlay" id="returnModal">
+    <div class="modal-box">
+      <h3>Request a Return</h3>
+      <p>Please tell us why you'd like to return this order. We'll process it within 3-5 business days.</p>
+      <select id="returnReason">
+        <option value="">— Select a reason —</option>
+        <option>Item was damaged or defective</option>
+        <option>Wrong item received</option>
+        <option>Item not as described</option>
+        <option>Changed my mind</option>
+        <option>Found a better price elsewhere</option>
+        <option>Other</option>
+      </select>
+      <textarea id="returnNote" placeholder="Additional comments (optional)"></textarea>
+      <div class="modal-actions">
+        <button class="btn-modal-cancel" onclick="closeReturnModal()">Cancel</button>
+        <button class="btn-modal-submit" onclick="submitReturn()">Submit Return</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="cart-toast"></div>
+  <script src="script.js"></script>
+  <script>
+    const TIMELINE_STEPS = ['Placed', 'Confirmed', 'Shipped', 'Out for Delivery', 'Delivered'];
+    const STEP_ICONS = ['fa-check', 'fa-box', 'fa-truck', 'fa-map-marker-alt', 'fa-house'];
+    const STATUS_STEP_MAP = {
+      processing: 1, shipped: 2, delivered: 4, returned: 4, cancelled: 0,
+    };
+
+    // Demo orders so page is never blank
+    const DEMO_ORDERS = [
+      {
+        id: 'ORD1717000001',
+        date: '01 Jun 2025',
+        items: [
+          { name: 'Wireless Headphones', price: 2499, qty: 1, emoji: '🎧' },
+          { name: 'Smart Watch',         price: 1999, qty: 1, emoji: '⌚' },
+        ],
+        total: 4498,
+        status: 'delivered',
+      },
+      {
+        id: 'ORD1717000002',
+        date: '05 Jun 2025',
+        items: [{ name: 'Lightweight Laptop', price: 49999, qty: 1, emoji: '💻' }],
+        total: 49999,
+        status: 'shipped',
+      },
+      {
+        id: 'ORD1717000003',
+        date: '08 Jun 2025',
+        items: [{ name: 'Running Shoes', price: 1099, qty: 2, emoji: '👟' }],
+        total: 2198,
+        status: 'processing',
+      },
+    ];
+
+    let orders = [];
+    let activeReturnId = null;
+    let currentFilter = 'all';
+
+    function loadOrders() {
+      try {
+        const saved = localStorage.getItem('minishop_orders');
+        orders = saved ? JSON.parse(saved) : [...DEMO_ORDERS];
+        if (!orders.length) orders = [...DEMO_ORDERS];
+      } catch { orders = [...DEMO_ORDERS]; }
+    }
+
+    function saveOrders() {
+      localStorage.setItem('minishop_orders', JSON.stringify(orders));
+    }
+
+    function fmt(n) { return '₹' + Number(n).toLocaleString('en-IN'); }
+
+    function renderOrders() {
+      const container = document.getElementById('ordersContainer');
+      const filtered  = currentFilter === 'all'
+        ? orders
+        : orders.filter(o => o.status === currentFilter);
+
+      document.getElementById('ordersSubtitle').textContent =
+        `You have ${orders.length} order${orders.length !== 1 ? 's' : ''} in total.`;
+
+      if (!filtered.length) {
+        container.innerHTML = `
+          <div class="orders-empty">
+            <i class="fa-solid fa-box-open"></i>
+            <h3>No orders found</h3>
+            <p>No orders match this filter yet.</p>
+            <a href="index.html">Start Shopping</a>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map((order, idx) => {
+        const stepIdx = STATUS_STEP_MAP[order.status] ?? 0;
+        const isCancelled = order.status === 'cancelled';
+        const isReturned  = order.status === 'returned';
+        const isDelivered = order.status === 'delivered';
+        const canReturn   = isDelivered;
+        const canCancel   = order.status === 'processing';
+        const canTrack    = order.status === 'shipped';
+
+        const timelineHtml = TIMELINE_STEPS.map((label, i) => {
+          let cls = 'timeline-step';
+          if (!isCancelled) {
+            if (i < stepIdx)      cls += ' done';
+            else if (i === stepIdx) cls += ' active';
+          }
+          return `<div class="${cls}">
+            <div class="timeline-dot"><i class="fa-solid ${STEP_ICONS[i]}" style="font-size:0.65rem;"></i></div>
+            <div class="timeline-label">${label}</div>
+          </div>`;
+        }).join('');
+
+        const itemsHtml = order.items.map(item => `
+          <div class="order-item-row">
+            <span class="order-item-emoji">${item.emoji || '📦'}</span>
+            <div>
+              <div class="order-item-name">${item.name}</div>
+              <div class="order-item-meta">Qty: ${item.qty}</div>
+            </div>
+            <div class="order-item-price">${fmt(item.price * item.qty)}</div>
+          </div>`).join('');
+
+        const actionsHtml = `
+          <div class="order-actions">
+            <button class="action-btn btn-reorder" onclick="reorderItems('${order.id}')">
+              <i class="fa-solid fa-rotate-right"></i> Reorder
+            </button>
+            ${canTrack  ? `<button class="action-btn btn-track" onclick="trackOrder('${order.id}')"><i class="fa-solid fa-map-location-dot"></i> Track</button>` : ''}
+            ${canReturn ? `<button class="action-btn btn-return" onclick="openReturnModal('${order.id}')"><i class="fa-solid fa-rotate-left"></i> Return</button>` : ''}
+            ${canCancel ? `<button class="action-btn btn-cancel" onclick="cancelOrder('${order.id}')"><i class="fa-solid fa-ban"></i> Cancel</button>` : ''}
+            <button class="action-btn btn-invoice" onclick="downloadInvoice('${order.id}')">
+              <i class="fa-solid fa-file-invoice"></i> Invoice
+            </button>
+          </div>`;
+
+        return `
+          <div class="order-card" id="orderCard_${order.id}" data-status="${order.status}">
+            <div class="order-head" onclick="toggleOrder('${order.id}')">
+              <div>
+                <div class="order-id">${order.id}</div>
+                <div class="order-date">${order.date}</div>
+              </div>
+              <span class="status-badge status-${order.status}">${order.status.charAt(0).toUpperCase() + order.status.slice(1)}</span>
+              <div class="order-total">${fmt(order.total)}</div>
+              <i class="fa-solid fa-chevron-down toggle-icon"></i>
+            </div>
+            <div class="order-body">
+              <div class="order-items-list">${itemsHtml}</div>
+              ${!isCancelled ? `<div class="order-timeline">${timelineHtml}</div>` : '<p style="color:var(--grey);font-size:0.85rem;margin-bottom:1rem;">This order was cancelled.</p>'}
+              ${actionsHtml}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function toggleOrder(id) {
+      const card = document.getElementById('orderCard_' + id);
+      card.classList.toggle('expanded');
+    }
+
+    function setFilter(status, btn) {
+      currentFilter = status;
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderOrders();
+    }
+
+    function reorderItems(orderId) {
+      const order = orders.find(o => o.id === orderId);
+      if (!order) return;
+      const cart = JSON.parse(localStorage.getItem('minishop_cart') || '[]');
+      order.items.forEach(item => {
+        const existing = cart.find(c => c.name === item.name);
+        if (existing) existing.qty += item.qty;
+        else cart.push({ ...item });
+      });
+      localStorage.setItem('minishop_cart', JSON.stringify(cart));
+      showToast('🛒 Items added to cart! Redirecting...');
+      setTimeout(() => { window.location.href = 'cart.html'; }, 1500);
+    }
+
+    function trackOrder(orderId) {
+      showToast('📍 Live tracking: Your order is on its way!');
+    }
+
+    function cancelOrder(orderId) {
+      if (!confirm('Cancel this order? This cannot be undone.')) return;
+      const order = orders.find(o => o.id === orderId);
+      if (!order) return;
+      order.status = 'cancelled';
+      saveOrders();
+      renderOrders();
+      showToast('Order cancelled. Refund will process in 5-7 days.');
+    }
+
+    function openReturnModal(orderId) {
+      activeReturnId = orderId;
+      document.getElementById('returnReason').value = '';
+      document.getElementById('returnNote').value   = '';
+      document.getElementById('returnModal').classList.add('show');
+    }
+
+    function closeReturnModal() {
+      document.getElementById('returnModal').classList.remove('show');
+      activeReturnId = null;
+    }
+
+    function submitReturn() {
+      const reason = document.getElementById('returnReason').value;
+      if (!reason) { showToast('Please select a return reason.'); return; }
+      const order = orders.find(o => o.id === activeReturnId);
+      if (order) { order.status = 'returned'; saveOrders(); }
+      closeReturnModal();
+      renderOrders();
+      showToast('↩️ Return request submitted! Pickup in 2-3 days.');
+    }
+
+    function downloadInvoice(orderId) {
+      const order = orders.find(o => o.id === orderId);
+      if (!order) return;
+      const lines = order.items.map(i => `  ${i.name} x${i.qty}  —  ₹${i.price * i.qty}`).join('\n');
+      const invoice = `MINISHOP INVOICE\n${'='.repeat(40)}\nOrder ID : ${order.id}\nDate     : ${order.date}\nStatus   : ${order.status}\n${'─'.repeat(40)}\n${lines}\n${'─'.repeat(40)}\nTOTAL    : ₹${order.total}\n${'='.repeat(40)}\nThank you for shopping with MiniShop!\nsupport@minishop.com | +91 12345 67890`;
+      const blob = new Blob([invoice], { type: 'text/plain' });
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement('a');
+      a.href = url; a.download = `${order.id}_invoice.txt`; a.click();
+      URL.revokeObjectURL(url);
+      showToast('Invoice downloaded!');
+    }
+
+    // Close modal on overlay click
+    document.getElementById('returnModal').addEventListener('click', function(e) {
+      if (e.target === this) closeReturnModal();
+    });
+
+    loadOrders();
+    renderOrders();
+  </script>
+</body>
+</html>
